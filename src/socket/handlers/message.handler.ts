@@ -38,6 +38,7 @@ export const registerMessageHandlers = (io: Server, socket: AuthSocket) => {
           text?: unknown;
           replyToId?: string;
           attachmentId?: string;
+          clientId?: unknown;
         },
         ack?: Ack,
       ) => {
@@ -49,8 +50,14 @@ export const registerMessageHandlers = (io: Server, socket: AuthSocket) => {
           replyToId: typeof data?.replyToId === 'string' ? data.replyToId : undefined,
           attachmentId: typeof data?.attachmentId === 'string' ? data.attachmentId : undefined,
         });
-        io.to(conversationRoom(conversationId)).emit('message:new', message);
-        ack?.({ success: true, message });
+        // clientId is the sender's temporary id for its optimistic message.
+        // Echoing it lets the sender swap the placeholder for the real message
+        // whether the broadcast or the ack arrives first. It is not stored.
+        const clientId =
+          typeof data?.clientId === 'string' ? data.clientId.slice(0, 64) : undefined;
+        const payload = clientId ? { ...message, clientId } : message;
+        io.to(conversationRoom(conversationId)).emit('message:new', payload);
+        ack?.({ success: true, message: payload });
       },
     ),
   );

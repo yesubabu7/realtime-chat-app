@@ -161,6 +161,7 @@ const refreshPreviewIfLast = async (
   await Conversation.updateOne(
     { _id: conversation._id, 'lastMessage.messageId': messageId },
     { $set: { 'lastMessage.text': preview(text) } },
+    { timestamps: false },
   );
 };
 
@@ -213,7 +214,11 @@ export const deleteMessage = async (
       if (upload.thumbnailKey) await storage.remove(upload.thumbnailKey);
     }
   }
-  await Conversation.updateOne({ _id: conversationId }, { $pull: { pinned: { messageId } } });
+  await Conversation.updateOne(
+    { _id: conversationId },
+    { $pull: { pinned: { messageId } } },
+    { timestamps: false },
+  );
   await refreshPreviewIfLast(conversation, messageId, 'This message was deleted');
   return broadcastUpdated(conversationId, messageId);
 };
@@ -238,6 +243,8 @@ export const reactToMessage = async (
 };
 
 // ---- Read / delivered receipts ----------------------------------------------
+// Receipt, pin and preview writes pass { timestamps: false }: the list is
+// sorted by updatedAt, and only a new message should move a chat to the top.
 
 // $max only ever moves the mark forward, atomically. An old "read" event that
 // arrives late (or out of order from another tab) cannot move it backwards.
@@ -251,7 +258,7 @@ const updateReceipt = (
   const update: Record<string, Date> = { [`receipts.${userId}.${field}`]: upTo };
   // Read implies delivered.
   if (field === 'readUpTo') update[`receipts.${userId}.deliveredUpTo`] = upTo;
-  return Conversation.updateOne({ _id: id }, { $max: update });
+  return Conversation.updateOne({ _id: id }, { $max: update }, { timestamps: false });
 };
 
 export const markReceipt = async (
@@ -308,7 +315,7 @@ export const pinMessage = async (user: TokenPayload, conversationId: string, mes
         },
       },
     },
-    { new: true },
+    { new: true, timestamps: false },
   );
   realtime.toConversation(conversationId, 'conversation:pins', {
     conversationId,
@@ -327,7 +334,7 @@ export const unpinMessage = async (
   const updated = await Conversation.findByIdAndUpdate(
     conversationId,
     { $pull: { pinned: { messageId } } },
-    { new: true },
+    { new: true, timestamps: false },
   );
   realtime.toConversation(conversationId, 'conversation:pins', {
     conversationId,
