@@ -1,5 +1,7 @@
 import { Server as HttpServer } from 'http';
+import { createAdapter } from '@socket.io/redis-adapter';
 import { Server } from 'socket.io';
+import { redisClient } from '../config/redis';
 import { env } from '../config/env';
 import { verifyAccessToken } from '../modules/auth/token';
 import { setIO } from './emitter';
@@ -11,10 +13,20 @@ import { conversationRoom, userRoom } from './rooms';
 import { AuthSocket } from './types';
 import { logger } from '../common/logger';
 
-export const initSocket = (httpServer: HttpServer) => {
+export const initSocket = async (httpServer: HttpServer) => {
   const io = new Server(httpServer, {
     cors: { origin: env.CLIENT_URL, credentials: true },
   });
+
+  // Redis adapter = horizontal scaling. With 2+ API servers behind a load
+  // balancer, Alice may be connected to server 1 and Bob to server 2.
+  // io.to(room).emit() on server 1 publishes the event on Redis pub/sub;
+  // every server receives it and delivers to its own sockets in that room.
+  // A pub/sub connection cannot run normal commands, hence two duplicates.
+  const pubClient = redisClient.duplicate();
+  const subClient = redisClient.duplicate();
+  await Promise.all([pubClient.connect(), subClient.connect()]);
+  io.adapter(createAdapter(pubClient, subClient));
 
   // Runs once per connection, before 'connection': reject sockets without a valid JWT.
   io.use(async (socket, next) => {
@@ -55,5 +67,8 @@ export const initSocket = (httpServer: HttpServer) => {
   });
 
   setIO(io);
-  return io;
+  const closeAdapter = async () => {
+    await Promise.allSettled([pubClient.quit(), subClient.quit()]);
+  };
+  return { io, closeAdapter };
 };

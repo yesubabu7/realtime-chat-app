@@ -37,6 +37,12 @@ const envSchema = z.object({
   // Use 'none' (HTTPS only) when they are on different domains in production.
   COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('strict'),
 
+  // Where uploaded files are stored (local storage driver).
+  UPLOAD_DIR: z.string().default('uploads'),
+  MAX_UPLOAD_MB: z.coerce.number().positive().default(10),
+  // Size of the worker-thread pool that makes image thumbnails.
+  IMAGE_WORKERS: z.coerce.number().int().min(1).max(8).default(2),
+
   // Optional: without SMTP settings, emails are printed to the console (dev mode).
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),

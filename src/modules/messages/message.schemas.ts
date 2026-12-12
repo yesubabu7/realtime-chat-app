@@ -12,3 +12,20 @@ export const listMessagesQuery = z.object({
 });
 
 export type ListMessagesQuery = z.infer<typeof listMessagesQuery>;
+
+export const messageParams = z.object({ conversationId: objectId, messageId: z.uuid() });
+
+export const sendMessageSchema = z.object({
+  text: z.string().max(5000).optional(),
+  replyToId: z.uuid().optional(),
+  attachmentId: objectId.optional(),
+});
+
+export const editMessageSchema = z.object({ text: z.string().max(5000) });
+
+export const reactSchema = z.object({
+  // null removes your reaction.
+  emoji: z.string().min(1).max(16).nullable(),
+});
+
+export const receiptSchema = z.object({ kind: z.enum(['read', 'delivered']) });

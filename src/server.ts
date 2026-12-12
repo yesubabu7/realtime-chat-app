@@ -6,6 +6,7 @@ import { connectCassandra, disconnectCassandra, initCassandraSchema } from './co
 import { connectRedis, disconnectRedis } from './config/redis';
 import { connectRabbitMQ, disconnectRabbitMQ } from './config/rabbitmq';
 import { initSocket } from './socket';
+import { closeImageWorkers } from './modules/uploads/upload.service';
 import { startNotificationConsumer } from './modules/notifications/notification.consumer';
 import { logger } from './common/logger';
 
@@ -19,7 +20,7 @@ const start = async () => {
   await connectRabbitMQ();
 
   const server = http.createServer(createApp());
-  const io = initSocket(server);
+  const { io, closeAdapter } = await initSocket(server);
   await startNotificationConsumer(io);
 
   server.listen(env.PORT, () => {
@@ -42,6 +43,8 @@ const start = async () => {
 
     try {
       await new Promise<void>((resolve) => io.close(() => resolve())); // also closes the HTTP server
+      await closeAdapter();
+      await closeImageWorkers();
       await disconnectRabbitMQ();
       await disconnectRedis();
       await disconnectCassandra();

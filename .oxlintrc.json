@@ -11,7 +11,14 @@
     "eqeqeq": "error",
     "no-underscore-dangle": ["warn", { "allow": ["_id"] }],
     "import/no-unassigned-import": ["warn", { "allow": ["dotenv/config"] }],
-    "no-console": "off"
+    "no-console": "off",
+    "oxc/no-async-endpoint-handlers": "off"
   },
+  "overrides": [
+    {
+      "files": ["src/scripts/**"],
+      "rules": { "import/no-unassigned-import": "off" }
+    }
+  ],
   "ignorePatterns": ["dist", "node_modules"]
 }

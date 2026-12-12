@@ -45,7 +45,10 @@ export const authLimiter = lazy(() =>
     windowMs: 15 * 60_000,
     limit: 10,
     skipSuccessfulRequests: true,
-    keyGenerator: (req) => `${req.ip}:${String(req.body?.email ?? '').toLowerCase()}`,
+    keyGenerator: (req) => {
+      const email = typeof req.body?.email === 'string' ? req.body.email.toLowerCase() : '';
+      return `${req.ip}:${email}`;
+    },
   }),
 );
 

@@ -3,6 +3,7 @@ import { redisClient } from '../../config/redis';
 import { userRoom } from '../rooms';
 import { Ack, AuthSocket, safeHandler } from '../types';
 import { logger } from '../../common/logger';
+import { touchLastSeen } from '../../modules/users/user.service';
 
 const ONLINE_TTL_SECONDS = 60;
 const MAX_STATUS_LOOKUP = 200;
@@ -47,9 +48,10 @@ export const registerPresenceHandlers = async (io: Server, socket: AuthSocket) =
     const remaining = await io.in(userRoom(user.id)).fetchSockets();
     if (remaining.length > 0) return;
 
-    await redisClient
-      .del(onlineKey(user.id))
-      .catch((err) => logger.error({ err: err }, 'Redis del failed'));
-    socket.broadcast.emit('user:offline', { userId: user.id, username: user.username });
+    const lastSeenAt = new Date();
+    await Promise.all([redisClient.del(onlineKey(user.id)), touchLastSeen(user.id)]).catch((err) =>
+      logger.error({ err }, 'Failed to record user going offline'),
+    );
+    socket.broadcast.emit('user:offline', { userId: user.id, username: user.username, lastSeenAt });
   });
 };

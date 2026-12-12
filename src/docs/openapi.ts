@@ -1,7 +1,13 @@
 import { z, ZodType } from 'zod';
 import * as authSchemas from '../modules/auth/auth.schemas';
 import * as conversationSchemas from '../modules/conversations/conversation.schemas';
-import { listMessagesQuery } from '../modules/messages/message.schemas';
+import {
+  editMessageSchema,
+  listMessagesQuery,
+  reactSchema,
+  receiptSchema,
+  sendMessageSchema,
+} from '../modules/messages/message.schemas';
 
 // The OpenAPI spec is built from the SAME Zod schemas that validate requests,
 // so the docs cannot drift away from what the API actually accepts.
@@ -32,6 +38,21 @@ const pathParam = (name: string, description = 'MongoDB ObjectId') => ({
 });
 
 const ok = (description: string) => ({ description });
+
+const fileUpload = (field: string) => ({
+  required: true,
+  content: {
+    'multipart/form-data': {
+      schema: {
+        type: 'object',
+        required: [field],
+        properties: { [field]: { type: 'string', format: 'binary' } },
+      },
+    },
+  },
+});
+
+const msgParams = [pathParam('conversationId'), pathParam('messageId', 'Message timeuuid')];
 const errors = {
   400: { $ref: '#/components/responses/ValidationError' },
   401: { $ref: '#/components/responses/Unauthorized' },
@@ -223,6 +244,69 @@ export const openApiSpec = {
     '/conversations/{conversationId}/messages': {
       get: op('Messages', 'Message history, newest first (cursor pagination)', {
         parameters: [pathParam('conversationId'), ...queryParams(listMessagesQuery)],
+      }),
+      post: op(
+        'Messages',
+        'Send a message (text, reply, attachment)',
+        { parameters: [pathParam('conversationId')], requestBody: body(sendMessageSchema) },
+        { 201: ok('Created message') },
+      ),
+    },
+    '/conversations/{conversationId}/messages/{messageId}': {
+      patch: op('Messages', 'Edit your message', {
+        parameters: msgParams,
+        requestBody: body(editMessageSchema),
+      }),
+      delete: op(
+        'Messages',
+        'Delete a message (yours, or any as group admin)',
+        { parameters: msgParams },
+        { 204: ok('Deleted') },
+      ),
+    },
+    '/conversations/{conversationId}/messages/{messageId}/reaction': {
+      put: op('Messages', 'Set or remove (emoji: null) your reaction', {
+        parameters: msgParams,
+        requestBody: body(reactSchema),
+      }),
+    },
+    '/conversations/{conversationId}/messages/{messageId}/receipt': {
+      post: op(
+        'Messages',
+        'Mark messages up to this one as read or delivered',
+        { parameters: msgParams, requestBody: body(receiptSchema) },
+        { 204: ok('Recorded') },
+      ),
+    },
+    '/conversations/{conversationId}/pins/{messageId}': {
+      post: op('Messages', 'Pin a message (admins in groups)', { parameters: msgParams }),
+      delete: op('Messages', 'Unpin a message', { parameters: msgParams }),
+    },
+    '/conversations/{conversationId}/attachments': {
+      post: op(
+        'Messages',
+        'Upload a file, then send a message with its attachmentId',
+        { parameters: [pathParam('conversationId')], requestBody: fileUpload('file') },
+        { 201: ok('Attachment with signed URL'), 413: ok('File too large') },
+      ),
+    },
+    '/users/me': {
+      get: op('Users', 'Your profile'),
+      patch: op('Users', 'Update your bio', {
+        requestBody: body(z.object({ bio: z.string().max(200).optional() })),
+      }),
+    },
+    '/users/me/avatar': {
+      post: op(
+        'Users',
+        'Upload an avatar (cropped to 256x256)',
+        { requestBody: fileUpload('avatar') },
+        { 201: ok('Avatar URL') },
+      ),
+    },
+    '/users/{id}': {
+      get: op('Users', 'Public profile: avatar, bio, online, last seen', {
+        parameters: [pathParam('id')],
       }),
     },
     '/notifications': { get: op('Notifications', 'Latest 50 notifications') },

@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../common/AppError';
 import { env } from '../config/env';
@@ -62,6 +63,13 @@ const toHttpError = (err: unknown): HttpError => {
 
   if (err instanceof mongoose.Error.ValidationError) {
     return { statusCode: 400, message: err.message };
+  }
+
+  // Upload problems: file too big, too many files, wrong field name.
+  if (err instanceof MulterError) {
+    return err.code === 'LIMIT_FILE_SIZE'
+      ? { statusCode: 413, message: 'File is too large' }
+      : { statusCode: 400, message: err.message };
   }
 
   // Unique index violation, e.g. two users registering the same email at once.

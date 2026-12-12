@@ -37,6 +37,28 @@ export const initCassandraSchema = async () => {
     ) WITH CLUSTERING ORDER BY (message_id DESC)
   `);
 
+  // Schema migration: columns added after the first release. Cassandra has
+  // no "ADD COLUMN IF NOT EXISTS", so each ALTER ignores "already exists".
+  const newColumns: [string, string][] = [
+    ['edited_at', 'timestamp'],
+    ['deleted', 'boolean'],
+    ['reply_to_id', 'timeuuid'],
+    ['reply_to_sender', 'text'],
+    ['reply_to_text', 'text'],
+    // userId -> emoji. One reaction per user; each map entry can be set or
+    // removed on its own, so two people reacting at once never overwrite each other.
+    ['reactions', 'map<text, text>'],
+    ['attachment_id', 'text'],
+  ];
+  for (const [name, type] of newColumns) {
+    try {
+      await tempClient.execute(`ALTER TABLE ${keyspace}.messages ADD ${name} ${type}`);
+    } catch (err) {
+      if (!/already exist|conflicts with an existing column/i.test((err as Error).message))
+        throw err;
+    }
+  }
+
   await tempClient.shutdown();
   logger.info('Cassandra schema initialized');
 };

@@ -9,22 +9,100 @@ import { Ack, AuthSocket, safeHandler } from '../types';
 const MESSAGE_BURST = 10;
 const MESSAGES_PER_SECOND = 2;
 
+interface MessageRef {
+  conversationId?: string;
+  messageId?: string;
+}
+
+const ids = (data: MessageRef) => ({
+  conversationId: String(data?.conversationId ?? ''),
+  messageId: String(data?.messageId ?? ''),
+});
+
 export const registerMessageHandlers = (io: Server, socket: AuthSocket) => {
   const { user } = socket.data;
-  const bucket = createTokenBucket(MESSAGE_BURST, MESSAGES_PER_SECOND);
+  const sendBucket = createTokenBucket(MESSAGE_BURST, MESSAGES_PER_SECOND);
+  // Edits, deletes and reactions share a separate, similar budget.
+  const actionBucket = createTokenBucket(20, 5);
+
+  const limited = (bucket: ReturnType<typeof createTokenBucket>) => {
+    if (!bucket.tryRemove()) throw new AppError(429, 'You are sending messages too fast');
+  };
 
   socket.on(
     'message:send',
-    safeHandler(async (data: { conversationId?: string; text?: unknown }, ack?: Ack) => {
-      if (!bucket.tryRemove()) {
-        throw new AppError(429, 'You are sending messages too fast');
-      }
+    safeHandler(
+      async (
+        data: {
+          conversationId?: string;
+          text?: unknown;
+          replyToId?: string;
+          attachmentId?: string;
+        },
+        ack?: Ack,
+      ) => {
+        limited(sendBucket);
+        const conversationId = String(data?.conversationId ?? '');
+        const message = await messageService.sendMessage(user, {
+          conversationId,
+          text: data?.text,
+          replyToId: typeof data?.replyToId === 'string' ? data.replyToId : undefined,
+          attachmentId: typeof data?.attachmentId === 'string' ? data.attachmentId : undefined,
+        });
+        io.to(conversationRoom(conversationId)).emit('message:new', message);
+        ack?.({ success: true, message });
+      },
+    ),
+  );
 
-      const conversationId = String(data?.conversationId ?? '');
-      const { message } = await messageService.sendMessage(user, conversationId, data?.text);
-
-      io.to(conversationRoom(conversationId)).emit('message:new', message);
+  socket.on(
+    'message:edit',
+    safeHandler(async (data: MessageRef & { text?: unknown }, ack?: Ack) => {
+      limited(actionBucket);
+      const { conversationId, messageId } = ids(data);
+      const message = await messageService.editMessage(user, conversationId, messageId, data?.text);
       ack?.({ success: true, message });
     }),
   );
+
+  socket.on(
+    'message:delete',
+    safeHandler(async (data: MessageRef, ack?: Ack) => {
+      limited(actionBucket);
+      const { conversationId, messageId } = ids(data);
+      await messageService.deleteMessage(user, conversationId, messageId);
+      ack?.({ success: true });
+    }),
+  );
+
+  socket.on(
+    'message:react',
+    safeHandler(async (data: MessageRef & { emoji?: unknown }, ack?: Ack) => {
+      limited(actionBucket);
+      const { conversationId, messageId } = ids(data);
+      const message = await messageService.reactToMessage(
+        user,
+        conversationId,
+        messageId,
+        data?.emoji ?? null,
+      );
+      ack?.({ success: true, message });
+    }),
+  );
+
+  // Receipts fire often (every message shown), so membership is checked by
+  // room instead of a database query: a socket is only ever placed in rooms
+  // of conversations it belongs to, and removed when it leaves them.
+  const receiptHandler = (kind: 'read' | 'delivered') =>
+    safeHandler(async (data: MessageRef, ack?: Ack) => {
+      const { conversationId, messageId } = ids(data);
+      if (!socket.rooms.has(conversationRoom(conversationId))) {
+        throw AppError.forbidden('Not a member of this conversation');
+      }
+      await messageService.markReceipt(user.id, conversationId, messageId, kind);
+      ack?.({ success: true });
+    });
+
+  socket.on('message:read', receiptHandler('read'));
+  socket.on('message:delivered', receiptHandler('delivered'));
 };

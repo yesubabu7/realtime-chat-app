@@ -11,6 +11,8 @@ import authRoutes from './modules/auth/auth.routes';
 import conversationRoutes from './modules/conversations/conversation.routes';
 import messageRoutes from './modules/messages/message.routes';
 import notificationRoutes from './modules/notifications/notification.routes';
+import filesRoutes from './modules/uploads/files.routes';
+import userRoutes from './modules/users/user.routes';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiLimiter } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
@@ -58,6 +60,10 @@ export const createApp = () => {
   });
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
+  // Files (images in chat) load many at a time, so they sit before the API
+  // rate limit. Access is controlled by signed URLs instead.
+  app.use('/files', filesRoutes);
+
   // 5. Rate limit everything below.
   app.use(apiLimiter);
 
@@ -65,6 +71,7 @@ export const createApp = () => {
   app.use('/conversations', conversationRoutes);
   app.use('/conversations', messageRoutes);
   app.use('/notifications', notificationRoutes);
+  app.use('/users', userRoutes);
   app.use('/admin', adminRoutes);
 
   // 6. Order matters: these two must come after every route.

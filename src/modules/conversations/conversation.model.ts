@@ -18,6 +18,23 @@ export interface LastMessage {
   createdAt: Date;
 }
 
+export interface PinnedMessage {
+  messageId: string;
+  senderName: string;
+  text: string;
+  pinnedBy: string;
+  pinnedAt: Date;
+}
+
+// Per member: the time of the newest message they have received / read.
+// A message shows ✓✓ (read) when its createdAt <= every other member's readUpTo.
+// Storing a "high-water mark" per member is O(members) instead of
+// O(messages x members) rows of "who read what".
+export interface Receipt {
+  deliveredUpTo?: Date;
+  readUpTo?: Date;
+}
+
 export interface IConversation extends Document {
   type: 'direct' | 'group';
   name?: string;
@@ -26,6 +43,8 @@ export interface IConversation extends Document {
   admins: Types.ObjectId[];
   lastMessage?: LastMessage;
   messageCount: number;
+  pinned: PinnedMessage[];
+  receipts: Record<string, Receipt>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,6 +65,18 @@ const ConversationSchema = new Schema<IConversation>(
       createdAt: Date,
     },
     messageCount: { type: Number, default: 0 },
+    pinned: [
+      {
+        _id: false,
+        messageId: String,
+        senderName: String,
+        text: String,
+        pinnedBy: String,
+        pinnedAt: Date,
+      },
+    ],
+    // Keyed by userId. Mixed + atomic $max updates (see message.service).
+    receipts: { type: Schema.Types.Mixed, default: {} },
     updatedAt: { type: Date, default: Date.now },
   },
   { timestamps: true },

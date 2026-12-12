@@ -147,7 +147,23 @@ export const listConversations = (userId: string) => {
         localField: 'members',
         foreignField: '_id',
         as: 'members',
-        pipeline: [{ $project: { username: 1, email: 1 } }],
+        pipeline: [
+          {
+            $project: {
+              username: 1,
+              email: 1,
+              lastSeenAt: 1,
+              // Build the public avatar URL inside the database.
+              avatarUrl: {
+                $cond: [
+                  { $ifNull: ['$avatarKey', false] },
+                  { $concat: ['/files/public/', '$avatarKey'] },
+                  null,
+                ],
+              },
+            },
+          },
+        ],
       },
     },
     // 4. Count my unread notifications for each conversation
