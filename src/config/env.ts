@@ -15,6 +15,9 @@ const envSchema = z.object({
   // or Node may close a keep-alive connection the balancer is about to reuse
   // and the client gets a random 502.
   KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().positive().default(65_000),
+  // Requests per minute per client IP across all API routes. Raise it for
+  // load tests, where every simulated user shares one IP.
+  API_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(300),
 
   MONGODB_URI: z.string().startsWith('mongodb', 'must be a mongodb:// or mongodb+srv:// URL'),
 

@@ -1,3 +1,4 @@
+import os from 'os';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -47,7 +48,8 @@ export const createApp = () => {
 
   // Ops endpoints: no rate limit, no auth.
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', uptime: Math.round(process.uptime()) });
+    // `instance` (the container's hostname) shows which replica answered.
+    res.json({ status: 'ok', instance: os.hostname(), uptime: Math.round(process.uptime()) });
   });
   app.get('/ready', async (_req, res) => {
     const { ready, services } = await checkReadiness();

@@ -1,6 +1,7 @@
 import { RequestHandler } from 'express';
 import { rateLimit, Options } from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
+import { env } from '../config/env';
 import { redisClient } from '../config/redis';
 
 // Counters live in Redis, not in process memory. With 3 API servers behind a
@@ -35,7 +36,9 @@ const lazy = (build: () => RequestHandler): RequestHandler => {
 };
 
 // Every API route: generous, only stops floods.
-export const apiLimiter = lazy(() => limiter('api', { windowMs: 60_000, limit: 300 }));
+export const apiLimiter = lazy(() =>
+  limiter('api', { windowMs: 60_000, limit: env.API_RATE_LIMIT_PER_MIN }),
+);
 
 // Login and register: slow down password guessing. Keyed by IP + email, so
 // one attacker cannot lock a victim out from everywhere. Successful logins

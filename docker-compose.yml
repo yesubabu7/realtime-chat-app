@@ -2,6 +2,8 @@
 #   docker compose up -d
 # The whole app in containers (API + web on http://localhost:8080):
 #   docker compose --profile app up -d --build
+# Several API replicas behind nginx (Socket.IO events cross them via Redis):
+#   docker compose --profile app up -d --build --scale api=3
 # JWT_SECRET is read from .env (compose reads it for ${...} values).
 
 services:
@@ -89,6 +91,7 @@ services:
       JWT_SECRET: ${JWT_SECRET} # from .env; the app refuses to start without it
       CLIENT_URL: http://localhost:8080
       COOKIE_SAME_SITE: strict # same origin: nginx serves the app and proxies /api
+      API_RATE_LIMIT_PER_MIN: ${API_RATE_LIMIT_PER_MIN:-300}
     volumes:
       - uploads_data:/app/uploads
     depends_on:
