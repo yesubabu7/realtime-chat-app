@@ -1,18 +1,29 @@
-version: '3.8'
-
 services:
+  mongo:
+    image: mongo:7
+    container_name: chat-mongo
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   cassandra:
     image: cassandra:4.1
     container_name: chat-cassandra
     ports:
-      - "9042:9042"
+      - '9042:9042'
     volumes:
       - cassandra_data:/var/lib/cassandra
     environment:
       - CASSANDRA_CLUSTER_NAME=ChatCluster
       - CASSANDRA_DC=datacenter1
     healthcheck:
-      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      test: ['CMD', 'cqlsh', '-e', 'describe keyspaces']
       interval: 30s
       timeout: 10s
       retries: 5
@@ -21,7 +32,7 @@ services:
     image: redis:7-alpine
     container_name: chat-redis
     ports:
-      - "6380:6379"
+      - '6380:6379'
     volumes:
       - redis_data:/data
 
@@ -29,8 +40,8 @@ services:
     image: rabbitmq:3.13-management-alpine
     container_name: chat-rabbitmq
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - '5672:5672'
+      - '15672:15672'
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     environment:
@@ -38,6 +49,7 @@ services:
       - RABBITMQ_DEFAULT_PASS=guest
 
 volumes:
+  mongo_data:
   cassandra_data:
   redis_data:
   rabbitmq_data:

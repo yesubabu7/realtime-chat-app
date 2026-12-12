@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc", "import", "node"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "typescript/no-explicit-any": "warn",
+    "eqeqeq": "error",
+    "no-underscore-dangle": ["warn", { "allow": ["_id"] }],
+    "import/no-unassigned-import": ["warn", { "allow": ["dotenv/config"] }],
+    "no-console": "off"
+  },
+  "ignorePatterns": ["dist", "node_modules"]
+}

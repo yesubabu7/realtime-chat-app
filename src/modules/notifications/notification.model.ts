@@ -1,10 +1,12 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
+export type NotificationType = 'message' | 'group_invite' | 'group_added';
+
 export interface INotification extends Document {
   recipient: mongoose.Types.ObjectId;
   sender: mongoose.Types.ObjectId;
   senderName: string;
-  type: 'message' | 'group_invite' | 'group_added';
+  type: NotificationType;
   conversationId: mongoose.Types.ObjectId;
   text: string;
   read: boolean;
@@ -21,7 +23,7 @@ const NotificationSchema = new Schema<INotification>(
     text: { type: String, required: true },
     read: { type: Boolean, default: false },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export const Notification = mongoose.model<INotification>('Notification', NotificationSchema);

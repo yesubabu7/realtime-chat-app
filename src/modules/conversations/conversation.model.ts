@@ -9,12 +9,15 @@ export interface IConversation extends Document {
   updatedAt: Date;
 }
 
-const ConversationSchema = new Schema<IConversation>({
-  type: { type: String, enum: ['direct', 'group'], required: true },
-  name: { type: String },
-  members: [{ type: Schema.Types.ObjectId, ref: 'User', required: true }],
-  admin: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-  updatedAt: { type: Date, default: Date.now },
-}, { timestamps: true });
+const ConversationSchema = new Schema<IConversation>(
+  {
+    type: { type: String, enum: ['direct', 'group'], required: true },
+    name: { type: String },
+    members: [{ type: Schema.Types.ObjectId, ref: 'User', required: true }],
+    admin: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true },
+);
 
 export const Conversation = mongoose.model<IConversation>('Conversation', ConversationSchema);
