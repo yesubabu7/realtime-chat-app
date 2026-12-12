@@ -5,3 +5,4 @@ dist/
 # User uploads (local storage driver)
 /uploads/
 /uploads-test/
+coverage/

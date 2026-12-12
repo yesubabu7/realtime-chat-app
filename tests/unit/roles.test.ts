@@ -4,7 +4,10 @@ import { Conversation, roleOf } from '../../src/modules/conversations/conversati
 const id = () => new Types.ObjectId();
 
 describe('roleOf', () => {
-  const owner = id(), admin = id(), member = id(), stranger = id();
+  const owner = id(),
+    admin = id(),
+    member = id(),
+    stranger = id();
   // new Model() builds a document in memory: no database involved.
   const group = new Conversation({
     type: 'group',

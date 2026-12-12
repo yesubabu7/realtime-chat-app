@@ -11,6 +11,10 @@ const envSchema = z.object({
   // Number of proxies in front of the app (nginx, a load balancer). Needed so
   // req.ip is the real client IP for rate limiting, not the proxy's IP.
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  // Must be longer than the load balancer's idle timeout (60s on AWS ALB),
+  // or Node may close a keep-alive connection the balancer is about to reuse
+  // and the client gets a random 502.
+  KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().positive().default(65_000),
 
   MONGODB_URI: z.string().startsWith('mongodb', 'must be a mongodb:// or mongodb+srv:// URL'),
 
@@ -26,17 +30,20 @@ const envSchema = z.object({
   // Prefix for RabbitMQ exchange/queue names and the Socket.IO Redis
   // pub/sub channel, so tests (or a second app) sharing one broker or Redis
   // never receive each other's messages. (Redis pub/sub ignores the db number.)
-  CHANNEL_PREFIX: z.string().regex(/^[\w.-]*$/).default(''),
+  CHANNEL_PREFIX: z
+    .string()
+    .regex(/^[\w.-]*$/)
+    .default(''),
 
   // No default on purpose: a guessable fallback like 'secret' would let anyone forge tokens.
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   // Short-lived access token (sent in the Authorization header)...
   ACCESS_TOKEN_TTL: z.string().default('15m'),
   // ...plus a long-lived refresh token (httpOnly cookie) to get new access tokens.
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   // How long an already-rotated refresh token gets 409 "retry" instead of
   // being treated as theft (two tabs refreshing at the same moment).
   REFRESH_REUSE_GRACE_MS: z.coerce.number().int().min(0).default(10_000),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
 
   // The React app's URL: allowed CORS origin and base of password-reset links.
   CLIENT_URL: z.url().default('http://localhost:5173'),

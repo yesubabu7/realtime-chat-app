@@ -1,5 +1,13 @@
 import request from 'supertest';
-import { auth, connectSocket, PASSWORD, refreshCookie, registerUser, startApp, uniqueName } from '../helpers';
+import {
+  auth,
+  connectSocket,
+  PASSWORD,
+  refreshCookie,
+  registerUser,
+  startApp,
+  uniqueName,
+} from '../helpers';
 
 let app: Awaited<ReturnType<typeof startApp>>;
 beforeAll(async () => {
@@ -28,7 +36,10 @@ describe('register & login', () => {
   });
 
   it('rejects invalid input with field details', async () => {
-    const res = await app.http().post('/auth/register').send({ username: 'x', email: 'nope', password: '1' });
+    const res = await app
+      .http()
+      .post('/auth/register')
+      .send({ username: 'x', email: 'nope', password: '1' });
     expect(res.status).toBe(400);
     expect(res.body.details.map((d: { field: string }) => d.field).sort()).toEqual([
       'email',
@@ -48,15 +59,24 @@ describe('register & login', () => {
 
   it('gives the same error for a wrong password and an unknown email', async () => {
     const user = await registerUser(app.url);
-    const wrongPassword = await app.http().post('/auth/login').send({ email: user.email, password: 'wrong-pass-1' });
-    const unknown = await app.http().post('/auth/login').send({ email: 'nobody@test.local', password: 'wrong-pass-1' });
+    const wrongPassword = await app
+      .http()
+      .post('/auth/login')
+      .send({ email: user.email, password: 'wrong-pass-1' });
+    const unknown = await app
+      .http()
+      .post('/auth/login')
+      .send({ email: 'nobody@test.local', password: 'wrong-pass-1' });
     expect(wrongPassword.status).toBe(401);
     expect(unknown.status).toBe(401);
     expect(wrongPassword.body).toEqual(unknown.body);
   });
 
   it('blocks NoSQL operator injection in the login body', async () => {
-    const res = await app.http().post('/auth/login').send({ email: { $ne: null }, password: { $ne: null } });
+    const res = await app
+      .http()
+      .post('/auth/login')
+      .send({ email: { $ne: null }, password: { $ne: null } });
     expect(res.status).toBe(400);
   });
 });
@@ -84,7 +104,11 @@ describe('refresh token rotation', () => {
 describe('logout and sessions', () => {
   it('logout revokes the access token and the session', async () => {
     const user = await registerUser(app.url);
-    const res = await app.http().post('/auth/logout').set(auth(user.token)).set('Cookie', user.cookie);
+    const res = await app
+      .http()
+      .post('/auth/logout')
+      .set(auth(user.token))
+      .set('Cookie', user.cookie);
     expect(res.status).toBe(204);
     expect((await app.http().get('/auth/me').set(auth(user.token))).status).toBe(401);
     expect((await app.http().post('/auth/refresh').set('Cookie', user.cookie)).status).toBe(401);
@@ -92,14 +116,23 @@ describe('logout and sessions', () => {
 
   it('lists sessions and revokes another device', async () => {
     const user = await registerUser(app.url);
-    const phone = await app.http().post('/auth/login').send({ email: user.email, password: PASSWORD });
+    const phone = await app
+      .http()
+      .post('/auth/login')
+      .send({ email: user.email, password: PASSWORD });
     const phoneCookie = refreshCookie(phone.headers['set-cookie']);
 
-    const list = await app.http().get('/auth/sessions').set(auth(user.token)).set('Cookie', user.cookie);
+    const list = await app
+      .http()
+      .get('/auth/sessions')
+      .set(auth(user.token))
+      .set('Cookie', user.cookie);
     expect(list.body).toHaveLength(2);
     const other = list.body.find((s: { current: boolean }) => !s.current);
 
-    expect((await app.http().delete(`/auth/sessions/${other.id}`).set(auth(user.token))).status).toBe(204);
+    expect(
+      (await app.http().delete(`/auth/sessions/${other.id}`).set(auth(user.token))).status,
+    ).toBe(204);
     expect((await app.http().post('/auth/refresh').set('Cookie', phoneCookie)).status).toBe(401);
   });
 
@@ -119,7 +152,10 @@ describe('password reset', () => {
   it('replies the same for known and unknown emails (no account enumeration)', async () => {
     const user = await registerUser(app.url);
     const known = await app.http().post('/auth/forgot-password').send({ email: user.email });
-    const unknown = await app.http().post('/auth/forgot-password').send({ email: 'ghost@test.local' });
+    const unknown = await app
+      .http()
+      .post('/auth/forgot-password')
+      .send({ email: 'ghost@test.local' });
     expect(known.status).toBe(200);
     expect(known.body).toEqual(unknown.body);
     await wait(200);
@@ -140,9 +176,16 @@ describe('password reset', () => {
     expect((await reset()).status).toBe(400); // single use
 
     expect((await app.http().post('/auth/refresh').set('Cookie', user.cookie)).status).toBe(401);
-    expect((await app.http().post('/auth/login').send({ email: user.email, password: PASSWORD })).status).toBe(401);
     expect(
-      (await app.http().post('/auth/login').send({ email: user.email, password: 'brand-new-pass-9' })).status,
+      (await app.http().post('/auth/login').send({ email: user.email, password: PASSWORD })).status,
+    ).toBe(401);
+    expect(
+      (
+        await app
+          .http()
+          .post('/auth/login')
+          .send({ email: user.email, password: 'brand-new-pass-9' })
+      ).status,
     ).toBe(200);
   });
 });

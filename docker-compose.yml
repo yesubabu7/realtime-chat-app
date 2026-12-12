@@ -1,3 +1,9 @@
+# Infrastructure only (for `npm run dev` on your machine):
+#   docker compose up -d
+# The whole app in containers (API + web on http://localhost:8080):
+#   docker compose --profile app up -d --build
+# JWT_SECRET is read from .env (compose reads it for ${...} values).
+
 services:
   mongo:
     image: mongo:7
@@ -45,6 +51,11 @@ services:
       - '6380:6379'
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
@@ -55,11 +66,49 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     environment:
-      - RABBITMQ_DEFAULT_USER=guest
-      - RABBITMQ_DEFAULT_PASS=guest
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER:-guest}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASS:-guest}
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  api:
+    profiles: ['app']
+    build: .
+    init: true # a tiny init process as PID 1: forwards signals, reaps zombies
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      TRUST_PROXY: 1 # behind the nginx in `web`
+      MONGODB_URI: mongodb://mongo:27017/chatapp?directConnection=true
+      CASSANDRA_CONTACT_POINTS: cassandra
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASS:-guest}@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET} # from .env; the app refuses to start without it
+      CLIENT_URL: http://localhost:8080
+      COOKIE_SAME_SITE: strict # same origin: nginx serves the app and proxies /api
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      mongo: { condition: service_healthy }
+      cassandra: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    # No published port: only reachable through nginx.
+
+  web:
+    profiles: ['app']
+    build: ${FRONTEND_DIR:-../realtime-chat-frontend}
+    ports:
+      - '8080:80'
+    depends_on:
+      - api
 
 volumes:
   mongo_data:
   cassandra_data:
   redis_data:
   rabbitmq_data:
+  uploads_data:

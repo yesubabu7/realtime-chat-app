@@ -6,11 +6,15 @@ let owner: TestUser, friend: TestUser, outsider: TestUser;
 let chatId: string;
 
 const png = (width: number, height: number) =>
-  sharp({ create: { width, height, channels: 3, background: '#3366ff' } }).png().toBuffer();
+  sharp({ create: { width, height, channels: 3, background: '#3366ff' } })
+    .png()
+    .toBuffer();
 
 beforeAll(async () => {
   app = await startApp();
-  [owner, friend, outsider] = await Promise.all(['up', 'fr', 'ou'].map((p) => registerUser(app.url, p)));
+  [owner, friend, outsider] = await Promise.all(
+    ['up', 'fr', 'ou'].map((p) => registerUser(app.url, p)),
+  );
   const res = await app
     .http()
     .post('/conversations')
@@ -49,15 +53,25 @@ describe('attachments', () => {
 
   it('checks type, content, size and membership', async () => {
     expect((await upload(owner, Buffer.from('<script>'), 'x.html', 'text/html')).status).toBe(400);
-    expect((await upload(owner, Buffer.from('not a png'), 'fake.png', 'image/png')).status).toBe(400);
-    expect((await upload(owner, Buffer.alloc(11 * 1024 * 1024), 'big.pdf', 'application/pdf')).status).toBe(413);
-    expect([403, 404]).toContain((await upload(outsider, await png(10, 10), 'x.png', 'image/png')).status);
+    expect((await upload(owner, Buffer.from('not a png'), 'fake.png', 'image/png')).status).toBe(
+      400,
+    );
+    expect(
+      (await upload(owner, Buffer.alloc(11 * 1024 * 1024), 'big.pdf', 'application/pdf')).status,
+    ).toBe(413);
+    expect([403, 404]).toContain(
+      (await upload(outsider, await png(10, 10), 'x.png', 'image/png')).status,
+    );
   });
 
   it('an attachment can be sent once, by its uploader', async () => {
     const { body } = await upload(owner, await png(20, 20), 'once.png', 'image/png');
     const send = (user: TestUser) =>
-      app.http().post(`/conversations/${chatId}/messages`).set(auth(user.token)).send({ attachmentId: body.uploadId });
+      app
+        .http()
+        .post(`/conversations/${chatId}/messages`)
+        .set(auth(user.token))
+        .send({ attachmentId: body.uploadId });
 
     expect((await send(friend)).status).toBe(400); // not the uploader
     const sent = await send(owner);

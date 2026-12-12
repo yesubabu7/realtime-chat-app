@@ -11,7 +11,10 @@ const buildApp = () => {
   app.use(express.json());
   app.get(
     '/items/:id',
-    validate({ params: idParams, query: z.object({ limit: z.coerce.number().int().max(50).default(10) }) }),
+    validate({
+      params: idParams,
+      query: z.object({ limit: z.coerce.number().int().max(50).default(10) }),
+    }),
     (req, res) => res.json({ id: req.params.id, query: req.query }),
   );
   app.post('/items', validate({ body: z.object({ name: z.string().min(2) }) }), (req, res) =>

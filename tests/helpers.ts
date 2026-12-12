@@ -37,7 +37,10 @@ export const startApp = async () => {
   for (;;) {
     if (child.exitCode !== null) throw new Error(`Server exited during startup:\n${output}`);
     if (Date.now() > deadline) throw new Error(`Server not ready in time:\n${output}`);
-    const ready = await fetch(`${url}/ready`).then((r) => r.ok, () => false);
+    const ready = await fetch(`${url}/ready`).then(
+      (r) => r.ok,
+      () => false,
+    );
     if (ready) break;
     await sleep(250);
   }
@@ -79,8 +82,11 @@ export interface TestUser {
 export const registerUser = async (url: string, prefix = 'user'): Promise<TestUser> => {
   const username = uniqueName(prefix);
   const email = `${username}@test.local`;
-  const res = await request(url).post('/auth/register').send({ username, email, password: PASSWORD });
-  if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
+  const res = await request(url)
+    .post('/auth/register')
+    .send({ username, email, password: PASSWORD });
+  if (res.status !== 201)
+    throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
   return {
     id: res.body.user.id,
     username,
@@ -104,12 +110,18 @@ export const connectSocket = (url: string, token: string) =>
     socket.once('connect_error', reject);
   });
 
-export const emitAck = <T = Record<string, unknown>>(socket: Socket, event: string, data: unknown) =>
-  new Promise<T>((resolve) => socket.emit(event, data, resolve));
+export const emitAck = <T = Record<string, unknown>>(
+  socket: Socket,
+  event: string,
+  data: unknown,
+) => new Promise<T>((resolve) => socket.emit(event, data, resolve));
 
 export const nextEvent = <T = unknown>(socket: Socket, event: string, timeoutMs = 3000) =>
   new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`No "${event}" within ${timeoutMs}ms`)), timeoutMs);
+    const timer = setTimeout(
+      () => reject(new Error(`No "${event}" within ${timeoutMs}ms`)),
+      timeoutMs,
+    );
     socket.once(event, (data: T) => {
       clearTimeout(timer);
       resolve(data);

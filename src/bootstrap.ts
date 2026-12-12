@@ -1,3 +1,4 @@
+import { env } from './config/env';
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { createApp } from './app';
@@ -21,6 +22,9 @@ export const startServer = async (port: number) => {
   await connectRabbitMQ();
 
   const server = http.createServer(createApp());
+  server.keepAliveTimeout = env.KEEP_ALIVE_TIMEOUT_MS;
+  // headersTimeout must be above keepAliveTimeout (a long-standing Node gotcha).
+  server.headersTimeout = env.KEEP_ALIVE_TIMEOUT_MS + 1_000;
   const { io, closeAdapter } = await initSocket(server);
   await startNotificationConsumer(io);
 

@@ -1,4 +1,12 @@
-import { auth, connectSocket, emitAck, nextEvent, registerUser, startApp, type TestUser } from '../helpers';
+import {
+  auth,
+  connectSocket,
+  emitAck,
+  nextEvent,
+  registerUser,
+  startApp,
+  type TestUser,
+} from '../helpers';
 
 let app: Awaited<ReturnType<typeof startApp>>;
 beforeAll(async () => {
@@ -31,14 +39,24 @@ describe('group roles and permissions', () => {
   });
 
   it('only the owner can promote', async () => {
-    expect((await as(member).patch(`/conversations/${groupId}/members/${admin.id}/role`, { role: 'admin' })).status).toBe(403);
-    const res = await as(owner).patch(`/conversations/${groupId}/members/${admin.id}/role`, { role: 'admin' });
+    expect(
+      (
+        await as(member).patch(`/conversations/${groupId}/members/${admin.id}/role`, {
+          role: 'admin',
+        })
+      ).status,
+    ).toBe(403);
+    const res = await as(owner).patch(`/conversations/${groupId}/members/${admin.id}/role`, {
+      role: 'admin',
+    });
     expect(res.status).toBe(200);
     expect(res.body.admins).toContain(admin.id);
   });
 
   it('admins can add members; members cannot', async () => {
-    expect((await as(member).post(`/conversations/${groupId}/members`, { userId: outsider.id })).status).toBe(403);
+    expect(
+      (await as(member).post(`/conversations/${groupId}/members`, { userId: outsider.id })).status,
+    ).toBe(403);
 
     const socket = await connectSocket(app.url, outsider.token);
     const added = nextEvent(socket, 'conversation:added');
@@ -51,10 +69,15 @@ describe('group roles and permissions', () => {
   it('a removed member is told live and can no longer send', async () => {
     const socket = await connectSocket(app.url, outsider.token);
     const removed = nextEvent(socket, 'conversation:removed');
-    expect((await as(admin).del(`/conversations/${groupId}/members/${outsider.id}`)).status).toBe(200);
+    expect((await as(admin).del(`/conversations/${groupId}/members/${outsider.id}`)).status).toBe(
+      200,
+    );
     await removed;
 
-    const ack = await emitAck<{ error?: string }>(socket, 'message:send', { conversationId: groupId, text: 'hi' });
+    const ack = await emitAck<{ error?: string }>(socket, 'message:send', {
+      conversationId: groupId,
+      text: 'hi',
+    });
     expect(ack.error).toBeDefined();
     socket.disconnect();
   });
@@ -64,7 +87,9 @@ describe('group roles and permissions', () => {
   });
 
   it('ownership transfers, and the old owner becomes an admin', async () => {
-    const res = await as(owner).post(`/conversations/${groupId}/transfer-ownership`, { userId: admin.id });
+    const res = await as(owner).post(`/conversations/${groupId}/transfer-ownership`, {
+      userId: admin.id,
+    });
     expect(res.status).toBe(200);
     expect(res.body.owner).toBe(admin.id);
     expect(res.body.admins).toContain(owner.id);

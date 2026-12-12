@@ -1,5 +1,13 @@
 import type { Socket } from 'socket.io-client';
-import { auth, connectSocket, emitAck, nextEvent, registerUser, startApp, type TestUser } from '../helpers';
+import {
+  auth,
+  connectSocket,
+  emitAck,
+  nextEvent,
+  registerUser,
+  startApp,
+  type TestUser,
+} from '../helpers';
 
 interface Message {
   messageId: string;
@@ -59,12 +67,17 @@ describe('sending', () => {
   });
 
   it('rate-limits floods per socket', async () => {
-    const acks = await Promise.all(Array.from({ length: 15 }, (_, i) => send(sb, { text: `spam ${i}` })));
+    const acks = await Promise.all(
+      Array.from({ length: 15 }, (_, i) => send(sb, { text: `spam ${i}` })),
+    );
     expect(acks.filter((a) => a.error?.match(/too fast/)).length).toBeGreaterThan(0);
   });
 
   it('pages history newest-first with a cursor', async () => {
-    const page1 = await app.http().get(`/conversations/${chatId}/messages?limit=3`).set(auth(alice.token));
+    const page1 = await app
+      .http()
+      .get(`/conversations/${chatId}/messages?limit=3`)
+      .set(auth(alice.token));
     expect(page1.body).toHaveLength(3);
     const cursor = page1.body[2].messageId;
     const page2 = await app
@@ -85,22 +98,42 @@ describe('editing, reactions, replies, deleting', () => {
 
   it('edits own messages and broadcasts the change', async () => {
     const updated = nextEvent<Message>(sb, 'message:updated');
-    const ack = await emitAck<Ack>(sa, 'message:edit', { conversationId: chatId, messageId: original.messageId, text: 'edited' });
+    const ack = await emitAck<Ack>(sa, 'message:edit', {
+      conversationId: chatId,
+      messageId: original.messageId,
+      text: 'edited',
+    });
     expect(ack.success).toBe(true);
     expect(await updated).toMatchObject({ text: 'edited', editedAt: expect.any(String) });
   });
 
   it("refuses to edit someone else's message", async () => {
-    const ack = await emitAck<Ack>(sb, 'message:edit', { conversationId: chatId, messageId: original.messageId, text: 'x' });
+    const ack = await emitAck<Ack>(sb, 'message:edit', {
+      conversationId: chatId,
+      messageId: original.messageId,
+      text: 'x',
+    });
     expect(ack.error).toMatch(/own messages/);
   });
 
   it('keeps one reaction per user, independently', async () => {
-    await emitAck(sa, 'message:react', { conversationId: chatId, messageId: original.messageId, emoji: '👍' });
-    const ack = await emitAck<Ack>(sb, 'message:react', { conversationId: chatId, messageId: original.messageId, emoji: '❤️' });
+    await emitAck(sa, 'message:react', {
+      conversationId: chatId,
+      messageId: original.messageId,
+      emoji: '👍',
+    });
+    const ack = await emitAck<Ack>(sb, 'message:react', {
+      conversationId: chatId,
+      messageId: original.messageId,
+      emoji: '❤️',
+    });
     expect(ack.message!.reactions).toEqual({ [alice.id]: '👍', [bob.id]: '❤️' });
 
-    const removed = await emitAck<Ack>(sa, 'message:react', { conversationId: chatId, messageId: original.messageId, emoji: null });
+    const removed = await emitAck<Ack>(sa, 'message:react', {
+      conversationId: chatId,
+      messageId: original.messageId,
+      emoji: null,
+    });
     expect(removed.message!.reactions).toEqual({ [bob.id]: '❤️' });
   });
 
@@ -110,9 +143,15 @@ describe('editing, reactions, replies, deleting', () => {
   });
 
   it('soft-deletes: content is wiped, the message stays', async () => {
-    const ack = await emitAck<Ack>(sa, 'message:delete', { conversationId: chatId, messageId: original.messageId });
+    const ack = await emitAck<Ack>(sa, 'message:delete', {
+      conversationId: chatId,
+      messageId: original.messageId,
+    });
     expect(ack.success).toBe(true);
-    const history = await app.http().get(`/conversations/${chatId}/messages?limit=10`).set(auth(bob.token));
+    const history = await app
+      .http()
+      .get(`/conversations/${chatId}/messages?limit=10`)
+      .set(auth(bob.token));
     const deleted = history.body.find((m: Message) => m.messageId === original.messageId);
     expect(deleted).toMatchObject({ deleted: true, text: '', reactions: {} });
   });
@@ -127,7 +166,10 @@ describe('receipts and unread counts', () => {
     expect(Date.parse(readUpTo)).toBeGreaterThan(0);
 
     // A late receipt for an older message must not move it back.
-    await emitAck(sb, 'message:read', { conversationId: chatId, messageId: '00000000-0000-1000-8000-000000000000' });
+    await emitAck(sb, 'message:read', {
+      conversationId: chatId,
+      messageId: '00000000-0000-1000-8000-000000000000',
+    });
     const list = await app.http().get('/conversations').set(auth(alice.token));
     const chat = list.body.find((c: { _id: string }) => c._id === chatId);
     expect(chat.receipts[bob.id].readUpTo).toBe(readUpTo);
