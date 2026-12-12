@@ -23,12 +23,19 @@ const envSchema = z.object({
 
   REDIS_URL: z.string().startsWith('redis', 'must be a redis:// URL'),
   RABBITMQ_URL: z.string().startsWith('amqp', 'must be an amqp:// URL'),
+  // Prefix for RabbitMQ exchange/queue names and the Socket.IO Redis
+  // pub/sub channel, so tests (or a second app) sharing one broker or Redis
+  // never receive each other's messages. (Redis pub/sub ignores the db number.)
+  CHANNEL_PREFIX: z.string().regex(/^[\w.-]*$/).default(''),
 
   // No default on purpose: a guessable fallback like 'secret' would let anyone forge tokens.
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   // Short-lived access token (sent in the Authorization header)...
   ACCESS_TOKEN_TTL: z.string().default('15m'),
   // ...plus a long-lived refresh token (httpOnly cookie) to get new access tokens.
+  // How long an already-rotated refresh token gets 409 "retry" instead of
+  // being treated as theft (two tabs refreshing at the same moment).
+  REFRESH_REUSE_GRACE_MS: z.coerce.number().int().min(0).default(10_000),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
 
   // The React app's URL: allowed CORS origin and base of password-reset links.

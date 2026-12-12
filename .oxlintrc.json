@@ -16,7 +16,7 @@
   },
   "overrides": [
     {
-      "files": ["src/scripts/**"],
+      "files": ["src/scripts/**", "tests/**"],
       "rules": { "import/no-unassigned-import": "off" }
     }
   ],

@@ -2,8 +2,8 @@ import amqp, { ChannelModel, Channel } from 'amqplib';
 import { env } from './env';
 import { logger } from '../common/logger';
 
-export const NOTIFICATION_EXCHANGE = 'notifications';
-export const NOTIFICATION_QUEUE = 'notification_queue';
+export const NOTIFICATION_EXCHANGE = `${env.CHANNEL_PREFIX}notifications`;
+export const NOTIFICATION_QUEUE = `${env.CHANNEL_PREFIX}notification_queue`;
 export const NOTIFICATION_ROUTING_KEY = 'notify';
 
 // RabbitMQ decouples sending a message from creating notifications:

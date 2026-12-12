@@ -9,7 +9,7 @@ import { logger } from '../../common/logger';
 // Two tabs can refresh at the same moment with the same cookie. The loser of
 // that race sees a just-rotated token; within this window we answer "retry"
 // instead of treating it as theft (the browser already has the new cookie).
-const ROTATION_GRACE_MS = 10_000;
+const ROTATION_GRACE_MS = env.REFRESH_REUSE_GRACE_MS;
 
 export interface ClientMeta {
   userAgent?: string;

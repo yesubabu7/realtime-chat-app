@@ -26,7 +26,7 @@ export const initSocket = async (httpServer: HttpServer) => {
   const pubClient = redisClient.duplicate();
   const subClient = redisClient.duplicate();
   await Promise.all([pubClient.connect(), subClient.connect()]);
-  io.adapter(createAdapter(pubClient, subClient));
+  io.adapter(createAdapter(pubClient, subClient, { key: `${env.CHANNEL_PREFIX}socket.io` }));
 
   // Runs once per connection, before 'connection': reject sockets without a valid JWT.
   io.use(async (socket, next) => {
