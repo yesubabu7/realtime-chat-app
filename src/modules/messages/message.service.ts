@@ -1,7 +1,8 @@
 import { types } from 'cassandra-driver';
 import { AppError } from '../../common/AppError';
 import { TokenPayload } from '../auth/token';
-import { getConversationForMember, touchConversation } from '../conversations/conversation.service';
+import { recordMessageSent } from '../admin/dailyStat.model';
+import { getConversationForMember, recordLastMessage } from '../conversations/conversation.service';
 import { publishNotification } from '../notifications/notification.publisher';
 import { findMessages, insertMessage, Message } from './message.repository';
 import { ListMessagesQuery } from './message.schemas';
@@ -45,7 +46,16 @@ export const sendMessage = async (
 
   const conversation = await getConversationForMember(conversationId, sender.id);
   const message = await insertMessage(conversationId, sender.id, sender.username, text);
-  await touchConversation(conversationId);
+  await Promise.all([
+    recordLastMessage(conversationId, {
+      messageId: message.messageId,
+      senderId: message.senderId,
+      senderName: message.senderName,
+      text: message.text.slice(0, 200),
+      createdAt: message.createdAt,
+    }),
+    recordMessageSent(sender.id),
+  ]);
 
   const memberIds = conversation.members.map(String);
   const preview =

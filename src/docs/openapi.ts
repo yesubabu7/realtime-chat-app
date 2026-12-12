@@ -236,6 +236,17 @@ export const openApiSpec = {
     '/notifications/{id}/read': {
       put: op('Notifications', 'Mark one notification as read', { parameters: [pathParam('id')] }),
     },
+    '/admin/stats': {
+      get: op(
+        'Admin',
+        'Dashboard numbers (platform admin only)',
+        {},
+        {
+          200: ok('Users, conversations, messages per day, online now'),
+          403: ok('Not an admin'),
+        },
+      ),
+    },
     '/health': {
       get: { tags: ['Ops'], summary: 'Liveness: the process is up', responses: { 200: ok('OK') } },
     },

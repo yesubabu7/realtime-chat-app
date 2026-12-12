@@ -7,12 +7,25 @@ import mongoose, { Schema, Document, Types } from 'mongoose';
 // Direct chats have an owner (the creator) but roles do not matter there.
 export type GroupRole = 'owner' | 'admin' | 'member';
 
+// Denormalized copy of the newest message. The message itself lives in
+// Cassandra; keeping a small copy here lets the conversation list show a
+// preview without one Cassandra query per conversation.
+export interface LastMessage {
+  messageId: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt: Date;
+}
+
 export interface IConversation extends Document {
   type: 'direct' | 'group';
   name?: string;
   members: Types.ObjectId[];
   owner: Types.ObjectId;
   admins: Types.ObjectId[];
+  lastMessage?: LastMessage;
+  messageCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,10 +37,25 @@ const ConversationSchema = new Schema<IConversation>(
     members: [{ type: Schema.Types.ObjectId, ref: 'User', required: true }],
     owner: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     admins: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    lastMessage: {
+      _id: false,
+      messageId: String,
+      senderId: String,
+      senderName: String,
+      text: String,
+      createdAt: Date,
+    },
+    messageCount: { type: Number, default: 0 },
     updatedAt: { type: Date, default: Date.now },
   },
   { timestamps: true },
 );
+
+// "My conversations, most recent first": equality on members (a multikey
+// index over the array), then sort on updatedAt, served entirely by the index.
+ConversationSchema.index({ members: 1, updatedAt: -1 });
+// Finding an existing direct chat between two users.
+ConversationSchema.index({ type: 1, members: 1 });
 
 export const Conversation = mongoose.model<IConversation>('Conversation', ConversationSchema);
 

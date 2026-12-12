@@ -6,6 +6,7 @@ import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env';
 import { checkReadiness } from './common/health';
 import { openApiSpec } from './docs/openapi';
+import adminRoutes from './modules/admin/admin.routes';
 import authRoutes from './modules/auth/auth.routes';
 import conversationRoutes from './modules/conversations/conversation.routes';
 import messageRoutes from './modules/messages/message.routes';
@@ -64,6 +65,7 @@ export const createApp = () => {
   app.use('/conversations', conversationRoutes);
   app.use('/conversations', messageRoutes);
   app.use('/notifications', notificationRoutes);
+  app.use('/admin', adminRoutes);
 
   // 6. Order matters: these two must come after every route.
   app.use(notFoundHandler);

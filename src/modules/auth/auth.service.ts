@@ -138,11 +138,15 @@ export const getProfile = async (userId: string) => {
 export const searchUsers = async (currentUserId: string, search?: string) => {
   const filter: Record<string, unknown> = { _id: { $ne: currentUserId } };
   if (search) {
-    // Escape regex characters so a search like ".*" or "(a+)+" is treated as
-    // plain text, not as a pattern that matches everything or hangs the DB.
-    filter.username = { $regex: escapeRegex(search), $options: 'i' };
+    // Prefix search on the lowercased copy: "^ali" can walk the
+    // { usernameLower } index. Special characters are escaped so input like
+    // ".*" is plain text, not a pattern.
+    filter.usernameLower = { $regex: `^${escapeRegex(search.toLowerCase())}` };
   }
-  return User.find(filter).select('-password').limit(USER_SEARCH_LIMIT);
+  return User.find(filter)
+    .select('username email')
+    .sort({ usernameLower: 1 })
+    .limit(USER_SEARCH_LIMIT);
 };
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

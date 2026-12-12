@@ -3,7 +3,7 @@ import { Server } from 'socket.io';
 import { env } from '../config/env';
 import { verifyAccessToken } from '../modules/auth/token';
 import { setIO } from './emitter';
-import { listConversations } from '../modules/conversations/conversation.service';
+import { listConversationIds } from '../modules/conversations/conversation.service';
 import { registerConversationHandlers } from './handlers/conversation.handler';
 import { registerMessageHandlers } from './handlers/message.handler';
 import { registerPresenceHandlers } from './handlers/presence.handler';
@@ -42,8 +42,8 @@ export const initSocket = (httpServer: HttpServer) => {
     try {
       // Personal room for notifications, plus one room per conversation.
       await socket.join(userRoom(user.id));
-      const conversations = await listConversations(user.id);
-      await socket.join(conversations.map((c) => conversationRoom(String(c._id))));
+      const conversationIds = await listConversationIds(user.id);
+      await socket.join(conversationIds.map(conversationRoom));
 
       await registerPresenceHandlers(io, socket);
     } catch (err) {

@@ -9,6 +9,7 @@ export interface IUser extends Document {
   email: string;
   password: string;
   role: UserRole;
+  usernameLower: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -19,8 +20,16 @@ const UserSchema = new Schema<IUser>(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    // Lowercased copy of username for search. A case-insensitive regex
+    // (/ali/i) cannot use an index and scans every user; an anchored prefix
+    // on a lowercased field (/^ali/) walks the index instead.
+    usernameLower: { type: String, index: true },
   },
   { timestamps: true },
 );
+
+UserSchema.pre('save', function () {
+  if (this.isModified('username')) this.usernameLower = this.username.toLowerCase();
+});
 
 export const User = mongoose.model<IUser>('User', UserSchema);

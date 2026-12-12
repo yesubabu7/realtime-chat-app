@@ -1,12 +1,13 @@
-import { isValidObjectId, Types } from 'mongoose';
+import { isValidObjectId, PipelineStage, Types } from 'mongoose';
 import { AppError } from '../../common/AppError';
+import { withTransaction } from '../../common/transaction';
 import { realtime } from '../../socket/emitter';
 import { User } from '../auth/user.model';
 import { TokenPayload } from '../auth/token';
 import { deleteConversationMessages } from '../messages/message.repository';
 import { Notification } from '../notifications/notification.model';
 import { publishNotification } from '../notifications/notification.publisher';
-import { Conversation, GroupRole, IConversation, roleOf } from './conversation.model';
+import { Conversation, GroupRole, IConversation, LastMessage, roleOf } from './conversation.model';
 
 const MEMBER_FIELDS = '-password';
 const MAX_GROUP_SIZE = 256;
@@ -129,8 +130,61 @@ export const createConversation = async (
   return { conversation: await withMembers(conversation), created: true };
 };
 
-export const listConversations = (userId: string) =>
-  Conversation.find({ members: userId }).populate('members', MEMBER_FIELDS).sort({ updatedAt: -1 });
+// The conversation list in ONE database round trip, instead of
+// 1 query for conversations + N queries for unread counts (the N+1 problem).
+// Each stage feeds the next, like a Unix pipe.
+export const listConversations = (userId: string) => {
+  const me = new Types.ObjectId(userId);
+  const pipeline: PipelineStage[] = [
+    // 1. Only my conversations (uses the { members, updatedAt } index)...
+    { $match: { members: me } },
+    // 2. ...most recently active first (same index, no in-memory sort).
+    { $sort: { updatedAt: -1 } },
+    // 3. Join members from the users collection, without password hashes.
+    {
+      $lookup: {
+        from: 'users',
+        localField: 'members',
+        foreignField: '_id',
+        as: 'members',
+        pipeline: [{ $project: { username: 1, email: 1 } }],
+      },
+    },
+    // 4. Count my unread notifications for each conversation
+    //    (uses the { recipient, conversationId, read } index).
+    {
+      $lookup: {
+        from: 'notifications',
+        let: { conversationId: '$_id' },
+        pipeline: [
+          {
+            $match: {
+              recipient: me,
+              read: false,
+              $expr: { $eq: ['$conversationId', '$$conversationId'] },
+            },
+          },
+          { $count: 'count' },
+        ],
+        as: 'unread',
+      },
+    },
+    // 5. Flatten [{ count: 3 }] into unreadCount: 3, and drop helper fields.
+    {
+      $addFields: {
+        unreadCount: { $ifNull: [{ $first: '$unread.count' }, 0] },
+      },
+    },
+    { $project: { unread: 0, __v: 0 } },
+  ];
+  return Conversation.aggregate(pipeline);
+};
+
+// Just the ids, for joining socket rooms on connect.
+export const listConversationIds = async (userId: string) => {
+  const docs = await Conversation.find({ members: userId }, { _id: 1 }).lean();
+  return docs.map((doc) => String(doc._id));
+};
 
 export const renameGroup = async (conversationId: string, actor: TokenPayload, name: string) => {
   const { conversation } = await getGroupWithRole(conversationId, actor.id, 'admin');
@@ -247,14 +301,27 @@ export const deleteGroup = async (conversationId: string, actor: TokenPayload) =
 
 const deleteConversationData = async (conversation: IConversation) => {
   const conversationId = String(conversation._id);
+
+  // The MongoDB side is atomic: the conversation and its notifications are
+  // deleted together or not at all. Cassandra cannot join a MongoDB
+  // transaction, so messages are deleted after the commit; if that fails,
+  // the orphaned messages are unreachable (no conversation) and harmless.
+  await withTransaction(async (session) => {
+    await Notification.deleteMany({ conversationId }, { session });
+    await Conversation.deleteOne({ _id: conversationId }, { session });
+  });
+  await deleteConversationMessages(conversationId);
+
   realtime.toConversation(conversationId, 'conversation:deleted', { conversationId });
   for (const member of conversation.members) {
     realtime.leaveConversation(String(member), conversationId);
   }
-  await deleteConversationMessages(conversationId);
-  await Notification.deleteMany({ conversationId });
-  await conversation.deleteOne();
 };
 
-export const touchConversation = (conversationId: string) =>
-  Conversation.updateOne({ _id: conversationId }, { updatedAt: new Date() });
+// Called after every new message: keeps the list preview, ordering and
+// counter in sync, all in one atomic update of one document.
+export const recordLastMessage = (conversationId: string, lastMessage: LastMessage) =>
+  Conversation.updateOne(
+    { _id: conversationId },
+    { $set: { lastMessage, updatedAt: lastMessage.createdAt }, $inc: { messageCount: 1 } },
+  );
