@@ -4,6 +4,7 @@ import { redisClient } from '../../config/redis';
 import { userRoom } from '../../socket/rooms';
 import { Notification } from './notification.model';
 import { NotificationPayload } from './notification.publisher';
+import { logger } from '../../common/logger';
 
 // Reads the queue, stores each notification in MongoDB and, if the
 // recipient is online, pushes it to them over Socket.io right away.
@@ -17,7 +18,7 @@ export const startNotificationConsumer = async (io: Server) => {
     } catch {
       // A message that can never be parsed would be redelivered forever,
       // so drop it instead of requeueing (a dead-letter queue comes later).
-      console.error('Dropping unparseable notification message');
+      logger.error('Dropping unparseable notification message');
       rabbitChannel.nack(msg, false, false);
       return;
     }
@@ -47,10 +48,10 @@ export const startNotificationConsumer = async (io: Server) => {
 
       rabbitChannel.ack(msg);
     } catch (err) {
-      console.error('Failed to process notification:', err);
+      logger.error({ err: err }, 'Failed to process notification');
       rabbitChannel.nack(msg, false, true);
     }
   });
 
-  console.log('Notification consumer started');
+  logger.info('Notification consumer started');
 };

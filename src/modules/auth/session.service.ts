@@ -4,6 +4,7 @@ import { generateOpaqueToken, sha256 } from '../../common/crypto';
 import { env } from '../../config/env';
 import { RefreshToken, RevokeReason } from './refreshToken.model';
 import { User } from './user.model';
+import { logger } from '../../common/logger';
 
 // Two tabs can refresh at the same moment with the same cookie. The loser of
 // that race sees a just-rotated token; within this window we answer "retry"
@@ -76,7 +77,7 @@ const handleUnusableToken = async (tokenHash: string) => {
   }
 
   // A rotated token was used again: it was copied. Kill the whole session.
-  console.warn(`Refresh token reuse detected for user ${existing.user}, revoking session`);
+  logger.warn(`Refresh token reuse detected for user ${existing.user}, revoking session`);
   await revokeFamily(existing.family, 'reuse_detected');
 };
 

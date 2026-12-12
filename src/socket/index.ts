@@ -9,6 +9,7 @@ import { registerMessageHandlers } from './handlers/message.handler';
 import { registerPresenceHandlers } from './handlers/presence.handler';
 import { conversationRoom, userRoom } from './rooms';
 import { AuthSocket } from './types';
+import { logger } from '../common/logger';
 
 export const initSocket = (httpServer: HttpServer) => {
   const io = new Server(httpServer, {
@@ -31,7 +32,7 @@ export const initSocket = (httpServer: HttpServer) => {
   io.on('connection', async (rawSocket) => {
     const socket = rawSocket as AuthSocket;
     const { user } = socket.data;
-    console.log(`${user.username} connected`);
+    logger.info(`${user.username} connected`);
 
     // Register handlers first, so events sent right after connecting are not lost
     // while the awaits below run.
@@ -46,11 +47,11 @@ export const initSocket = (httpServer: HttpServer) => {
 
       await registerPresenceHandlers(io, socket);
     } catch (err) {
-      console.error(`Socket setup failed for ${user.username}:`, err);
+      logger.error({ err: err }, `Socket setup failed for ${user.username}`);
       socket.disconnect(true);
     }
 
-    socket.on('disconnect', () => console.log(`${user.username} disconnected`));
+    socket.on('disconnect', () => logger.info(`${user.username} disconnected`));
   });
 
   setIO(io);

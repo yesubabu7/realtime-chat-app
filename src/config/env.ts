@@ -7,6 +7,10 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Number of proxies in front of the app (nginx, a load balancer). Needed so
+  // req.ip is the real client IP for rate limiting, not the proxy's IP.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 
   MONGODB_URI: z.string().startsWith('mongodb', 'must be a mongodb:// or mongodb+srv:// URL'),
 

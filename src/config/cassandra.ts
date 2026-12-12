@@ -1,5 +1,6 @@
 import { Client } from 'cassandra-driver';
 import { env } from './env';
+import { logger } from '../common/logger';
 
 // Cassandra stores chat messages: a high-volume, append-mostly workload
 // that is always read by conversation, newest first.
@@ -37,12 +38,12 @@ export const initCassandraSchema = async () => {
   `);
 
   await tempClient.shutdown();
-  console.log('Cassandra schema initialized');
+  logger.info('Cassandra schema initialized');
 };
 
 export const connectCassandra = async () => {
   await cassandraClient.connect();
-  console.log('Cassandra connected');
+  logger.info('Cassandra connected');
 };
 
 export const disconnectCassandra = async () => {

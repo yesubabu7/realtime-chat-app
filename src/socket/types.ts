@@ -1,6 +1,7 @@
 import { Socket } from 'socket.io';
 import { AppError } from '../common/AppError';
 import { TokenPayload } from '../modules/auth/token';
+import { logger } from '../common/logger';
 
 export interface AuthSocket extends Socket {
   data: { user: TokenPayload };
@@ -19,7 +20,7 @@ export const safeHandler =
     try {
       await handler(...args);
     } catch (err) {
-      if (!(err instanceof AppError)) console.error('Socket handler error:', err);
+      if (!(err instanceof AppError)) logger.error({ err: err }, 'Socket handler error');
       ack?.({ error: err instanceof AppError ? err.message : 'Something went wrong' });
     }
   };

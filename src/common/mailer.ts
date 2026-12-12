@@ -1,11 +1,12 @@
-import nodemailer, { Transporter } from 'nodemailer';
+import { createTransport, Transporter } from 'nodemailer';
 import { env } from '../config/env';
+import { logger } from './logger';
 
 let transporter: Transporter | undefined;
 
 const getTransporter = () => {
   if (!transporter && env.SMTP_HOST) {
-    transporter = nodemailer.createTransport({
+    transporter = createTransport({
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_PORT === 465,
@@ -20,7 +21,7 @@ const getTransporter = () => {
 export const sendMail = async (to: string, subject: string, text: string) => {
   const mailer = getTransporter();
   if (!mailer) {
-    console.log(`\n[dev email] To: ${to}\nSubject: ${subject}\n${text}\n`);
+    logger.info({ to, subject }, `[dev email]\n${text}`);
     return;
   }
   await mailer.sendMail({ from: env.MAIL_FROM, to, subject, text });

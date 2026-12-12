@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { AppError } from '../common/AppError';
 import { env } from '../config/env';
+import { logger } from '../common/logger';
 
 // Runs for any URL that no route matched.
 export const notFoundHandler = (req: Request, _res: Response, next: NextFunction) => {
@@ -17,7 +18,8 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
   const { statusCode, message, details } = toHttpError(err);
 
   if (statusCode >= 500) {
-    console.error(`[${req.method} ${req.originalUrl}]`, err);
+    // req.log comes from pino-http and already carries the request id.
+    (req.log ?? logger).error({ err }, 'Unhandled error');
   }
 
   res.status(statusCode).json({

@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { redisClient } from '../../config/redis';
 import { userRoom } from '../rooms';
 import { Ack, AuthSocket, safeHandler } from '../types';
+import { logger } from '../../common/logger';
 
 const ONLINE_TTL_SECONDS = 60;
 const MAX_STATUS_LOOKUP = 200;
@@ -48,7 +49,7 @@ export const registerPresenceHandlers = async (io: Server, socket: AuthSocket) =
 
     await redisClient
       .del(onlineKey(user.id))
-      .catch((err) => console.error('Redis del failed:', err));
+      .catch((err) => logger.error({ err: err }, 'Redis del failed'));
     socket.broadcast.emit('user:offline', { userId: user.id, username: user.username });
   });
 };

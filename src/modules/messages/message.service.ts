@@ -4,26 +4,18 @@ import { TokenPayload } from '../auth/token';
 import { getConversationForMember, touchConversation } from '../conversations/conversation.service';
 import { publishNotification } from '../notifications/notification.publisher';
 import { findMessages, insertMessage, Message } from './message.repository';
+import { ListMessagesQuery } from './message.schemas';
 
-const DEFAULT_PAGE_SIZE = 30;
-const MAX_PAGE_SIZE = 100;
 const MAX_MESSAGE_LENGTH = 5000;
 const NOTIFICATION_PREVIEW_LENGTH = 100;
 
 export const getMessages = async (
   conversationId: string,
   userId: string,
-  options: { limit?: string; before?: string },
+  { limit, before }: ListMessagesQuery,
 ) => {
   await getConversationForMember(conversationId, userId);
-
-  // Cap the page size so one request cannot ask for millions of rows.
-  const requested = Number.parseInt(options.limit ?? '', 10);
-  const limit = Number.isNaN(requested)
-    ? DEFAULT_PAGE_SIZE
-    : Math.min(Math.max(requested, 1), MAX_PAGE_SIZE);
-
-  return findMessages(conversationId, limit, parseCursor(options.before));
+  return findMessages(conversationId, limit, parseCursor(before));
 };
 
 const parseCursor = (before?: string) => {
@@ -31,6 +23,7 @@ const parseCursor = (before?: string) => {
   try {
     return types.TimeUuid.fromString(before);
   } catch {
+    // A valid UUID, but not a time-based one.
     throw AppError.badRequest('Invalid "before" cursor');
   }
 };

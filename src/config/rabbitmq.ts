@@ -1,5 +1,6 @@
 import amqp, { ChannelModel, Channel } from 'amqplib';
 import { env } from './env';
+import { logger } from '../common/logger';
 
 export const NOTIFICATION_EXCHANGE = 'notifications';
 export const NOTIFICATION_QUEUE = 'notification_queue';
@@ -22,7 +23,7 @@ export const connectRabbitMQ = async () => {
     NOTIFICATION_ROUTING_KEY,
   );
 
-  console.log('RabbitMQ connected');
+  logger.info('RabbitMQ connected');
 };
 
 export const disconnectRabbitMQ = async () => {

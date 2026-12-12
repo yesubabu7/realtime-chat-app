@@ -7,6 +7,7 @@ import { connectRedis, disconnectRedis } from './config/redis';
 import { connectRabbitMQ, disconnectRabbitMQ } from './config/rabbitmq';
 import { initSocket } from './socket';
 import { startNotificationConsumer } from './modules/notifications/notification.consumer';
+import { logger } from './common/logger';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -22,7 +23,7 @@ const start = async () => {
   await startNotificationConsumer(io);
 
   server.listen(env.PORT, () => {
-    console.log(`Server running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+    logger.info(`Server running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   });
 
   // Graceful shutdown: on Ctrl+C or a container stop (SIGTERM), stop taking
@@ -31,11 +32,11 @@ const start = async () => {
   const shutdown = async (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`${signal} received, shutting down...`);
+    logger.info(`${signal} received, shutting down...`);
 
     // Do not hang forever if something refuses to close.
     setTimeout(() => {
-      console.error('Shutdown timed out, forcing exit');
+      logger.error('Shutdown timed out, forcing exit');
       process.exit(1);
     }, SHUTDOWN_TIMEOUT_MS).unref();
 
@@ -45,10 +46,10 @@ const start = async () => {
       await disconnectRedis();
       await disconnectCassandra();
       await disconnectMongoDB();
-      console.log('Shutdown complete');
+      logger.info('Shutdown complete');
       process.exit(0);
     } catch (err) {
-      console.error('Error during shutdown:', err);
+      logger.error({ err: err }, 'Error during shutdown');
       process.exit(1);
     }
   };
@@ -59,10 +60,10 @@ const start = async () => {
 
 // Last-resort logging for bugs that escaped every handler.
 process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled promise rejection:', reason);
+  logger.error({ err: reason }, 'Unhandled promise rejection');
 });
 
 start().catch((err) => {
-  console.error('Failed to start server:', err);
+  logger.error({ err: err }, 'Failed to start server');
   process.exit(1);
 });
