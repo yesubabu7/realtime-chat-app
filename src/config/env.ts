@@ -22,7 +22,23 @@ const envSchema = z.object({
 
   // No default on purpose: a guessable fallback like 'secret' would let anyone forge tokens.
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
-  JWT_EXPIRES_IN: z.string().default('48h'),
+  // Short-lived access token (sent in the Authorization header)...
+  ACCESS_TOKEN_TTL: z.string().default('15m'),
+  // ...plus a long-lived refresh token (httpOnly cookie) to get new access tokens.
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+
+  // The React app's URL: allowed CORS origin and base of password-reset links.
+  CLIENT_URL: z.url().default('http://localhost:5173'),
+  // 'strict' works when frontend and API share a site (localhost:5173 + localhost:4000).
+  // Use 'none' (HTTPS only) when they are on different domains in production.
+  COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('strict'),
+
+  // Optional: without SMTP settings, emails are printed to the console (dev mode).
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().default('Chat App <no-reply@chatapp.local>'),
 });
 
 const parsed = envSchema.safeParse(process.env);

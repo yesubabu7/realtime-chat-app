@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { ZodError } from 'zod';
 import { AppError } from '../common/AppError';
 import { env } from '../config/env';
 
@@ -13,7 +14,7 @@ export const notFoundHandler = (req: Request, _res: Response, next: NextFunction
 // so controllers just `throw` instead of wrapping everything in try/catch.
 // Express recognises an error handler by its 4 parameters, so `_next` must stay.
 export const errorHandler = (err: unknown, req: Request, res: Response, _next: NextFunction) => {
-  const { statusCode, message } = toHttpError(err);
+  const { statusCode, message, details } = toHttpError(err);
 
   if (statusCode >= 500) {
     console.error(`[${req.method} ${req.originalUrl}]`, err);
@@ -21,6 +22,7 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
 
   res.status(statusCode).json({
     error: message,
+    ...(details ? { details } : {}),
     // Stack traces help while developing, but must never leak in production.
     ...(env.NODE_ENV === 'development' && statusCode >= 500 && err instanceof Error
       ? { stack: err.stack }
@@ -28,7 +30,25 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
   });
 };
 
-const toHttpError = (err: unknown): { statusCode: number; message: string } => {
+interface HttpError {
+  statusCode: number;
+  message: string;
+  details?: { field: string; message: string }[];
+}
+
+const toHttpError = (err: unknown): HttpError => {
+  // Request validation failed: tell the client exactly which fields are wrong.
+  if (err instanceof ZodError) {
+    return {
+      statusCode: 400,
+      message: 'Validation failed',
+      details: err.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
+    };
+  }
+
   if (err instanceof AppError) {
     return { statusCode: err.statusCode, message: err.message };
   }

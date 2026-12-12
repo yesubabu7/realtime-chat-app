@@ -61,3 +61,14 @@ export const findMessages = async (
     createdAt: row.created_at,
   }));
 };
+
+// Deleting a whole partition is one cheap operation in Cassandra.
+export const deleteConversationMessages = async (conversationId: string) => {
+  await cassandraClient.execute(
+    'DELETE FROM messages WHERE conversation_id = ?',
+    [conversationId],
+    {
+      prepare: true,
+    },
+  );
+};
